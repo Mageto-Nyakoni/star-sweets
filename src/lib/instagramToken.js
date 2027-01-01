@@ -87,14 +87,18 @@ async function refreshToken(token, request) {
 }
 
 export function websiteTokenStore(seed) {
+  return createTokenStore(websiteSanityClient(), seed);
+}
+
+export function websiteSanityClient() {
   const projectId = import.meta.env.SANITY_PROJECT_ID;
   const token = import.meta.env.SANITY_WRITE_TOKEN;
   if (!projectId || !token) throw new Error('Missing Sanity token store configuration');
-  return createTokenStore(createClient({
+  return createClient({
     projectId,
     dataset: import.meta.env.SANITY_DATASET || 'production',
     apiVersion: import.meta.env.SANITY_API_VERSION || '2024-01-01',
     useCdn: false,
     token,
-  }), seed);
+  });
 }

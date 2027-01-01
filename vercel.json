@@ -1,6 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    { "path": "/api/renew-instagram", "schedule": "0 9 * * *" }
-  ]
+  "schedules": {
+    "renew-instagram": {
+      "path": "/api/renew-instagram",
+      "schedule": "0 9 * * *",
+      "requestMethod": "GET"
+    },
+    "sync-instagram": {
+      "path": "/api/sync-instagram",
+      "schedule": "0 */4 * * *",
+      "requestMethod": "GET"
+    }
+  }
 }
