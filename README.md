@@ -54,9 +54,20 @@ The site reads the Instagram feed directly, while Sanity stores the editable des
 
 In Vercel, open the Star Sweets project, go to **Settings → Environment Variables**, and add `INSTAGRAM_ACCESS_TOKEN` with the same token. Select the **Production** environment, save it, and redeploy so the server receives the new value. Add it to **Preview** as well if you want preview deployments to show the gallery.
 
-### Keep it working
+### Automatic Instagram renewal
 
-The page requests up to 24 recent posts and caches a successful response for 15 minutes per running server instance. The token is not refreshed automatically. Before it expires, generate or refresh it in Meta, replace `INSTAGRAM_ACCESS_TOKEN` locally and in Vercel, and redeploy. If the gallery stays empty, check that the token belongs to `@star.sweets25`, has `instagram_business_basic`, and has not expired. The server log will show a failed Instagram request without printing the token.
+Vercel checks `/api/renew-instagram` daily at 09:00 UTC. The first renewal is due 45 days after the original token's issue date. Each successful renewal starts another 45-day interval. A failed attempt leaves the previous token in place and the next daily run retries.
+
+Set these variables in Vercel **Production** before deploying:
+
+- `INSTAGRAM_ACCESS_TOKEN` is the original long-lived token for `@star.sweets25`. Keep the same value in your local `.env` for `npm run gallery:sync`.
+- `INSTAGRAM_TOKEN_ISSUED_AT` is the date Meta generated that token, in YYYY-MM-DD format.
+- `CRON_SECRET` is a random secret for Vercel's scheduled requests. Generate it with `openssl rand -hex 32`.
+- The site uses the existing Sanity project, dataset and `SANITY_WRITE_TOKEN` to read and update a private `instagramToken.*` document.
+
+The server encrypts the refreshed token using a key derived from the original token. Keep the original environment value even after it expires. Both the gallery and the sync script read the renewed token automatically. The gallery caches up to 24 posts per server instance for 15 minutes.
+
+After deploying, open **Vercel → Cron Jobs** and run the job once. Check the function logs for `scheduled` or `renewed` and the next due date. A 401 means the cron secret is missing or mismatched. For a 500, check the Sanity permissions, issue date and Meta connection. If Meta access expires or is revoked, generate a new long-lived token with `instagram_business_basic`, replace the original token and its issue date in Vercel, update the local token, and redeploy. A new token starts a separate renewal schedule.
 
 ## Cupcake inspiration in the order form
 

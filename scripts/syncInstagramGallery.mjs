@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@sanity/client';
 import { createInstagramClient } from '../src/lib/instagram.js';
+import { createTokenStore } from '../src/lib/instagramToken.js';
 import { mergeInstagramGalleryPosts } from '../src/lib/gallerySync.js';
 
 const instagramToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
@@ -18,7 +19,8 @@ const sanity = createClient({
   token: sanityToken,
   useCdn: false,
 });
-const instagramPosts = await createInstagramClient({ accessToken: instagramToken })();
+const accessToken = await createTokenStore(sanity, instagramToken).read();
+const instagramPosts = await createInstagramClient({ accessToken })();
 const documentId = 'instagramGallerySettings';
 const draft = await sanity.getDocument(`drafts.${documentId}`);
 if (draft) throw new Error('Publish or discard your unfinished Instagram Gallery edits in Sanity before syncing.');

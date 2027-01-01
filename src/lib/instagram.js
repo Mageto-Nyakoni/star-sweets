@@ -1,3 +1,5 @@
+import { websiteTokenStore } from './instagramToken.js';
+
 const INSTAGRAM_API_URL = 'https://graph.instagram.com/v25.0/me/media';
 const CACHE_DURATION_MS = 15 * 60 * 1000;
 const MAX_POSTS = 24;
@@ -63,7 +65,7 @@ async function requestInstagramPosts(token, request) {
 }
 
 // Each client owns its cache so credentials and cached posts stay together.
-export function createInstagramClient({ accessToken, request = fetch, now = Date.now } = {}) {
+export function createInstagramClient({ accessToken, readToken, request = fetch, now = Date.now } = {}) {
   const token = accessToken?.trim();
   let cachedPosts = [];
   let cachedAt;
@@ -74,7 +76,9 @@ export function createInstagramClient({ accessToken, request = fetch, now = Date
     if (cachedAt !== undefined && now() - cachedAt < CACHE_DURATION_MS) return cachedPosts;
 
     if (!pendingRequest) {
-      pendingRequest = requestInstagramPosts(token, request)
+      pendingRequest = Promise.resolve()
+        .then(() => readToken ? readToken() : token)
+        .then((currentToken) => requestInstagramPosts(currentToken, request))
         .then((posts) => {
           cachedPosts = posts;
           cachedAt = now();
@@ -92,4 +96,15 @@ export function createInstagramClient({ accessToken, request = fetch, now = Date
   };
 }
 
-export const fetchInstagramPosts = createInstagramClient({ accessToken });
+export const fetchInstagramPosts = createInstagramClient({
+  accessToken,
+  async readToken() {
+    if (!import.meta.env.SANITY_WRITE_TOKEN) return accessToken;
+    try {
+      return await websiteTokenStore(accessToken).read();
+    } catch {
+      console.error('Could not read the renewed Instagram token. Trying the original token.');
+      return accessToken;
+    }
+  },
+});
