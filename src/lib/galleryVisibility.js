@@ -1,4 +1,4 @@
-import { imagePosition } from './imageFraming.js';
+import { hotspotPosition, imagePosition } from './imageFraming.js';
 
 export function instagramPostKey(value) {
   if (typeof value !== 'string') return null;
@@ -32,4 +32,29 @@ export function applyInstagramGallerySettings(posts, settings) {
       imagePosition: imagePosition({ x: entry?.focalPointX, y: entry?.focalPointY }),
     }];
   });
+}
+
+// Published controls determine display order and membership. An archived image
+// without an entry (removed, or waiting for a draft) stays off the site.
+export function galleryCards({ settings, photos, uploads }) {
+  const images = new Map();
+  for (const photo of photos ?? []) {
+    const key = instagramPostKey(photo.permalink);
+    if (key && photo.imageUrl) images.set(key, photo);
+  }
+  const ordered = [];
+  for (const entry of settings?.posts ?? []) {
+    const key = instagramPostKey(entry.postUrl);
+    if (!images.has(key)) continue;
+    ordered.push(images.get(key));
+    images.delete(key);
+  }
+  const manual = (uploads ?? []).filter(photo => photo.imageUrl).map(photo => ({
+    imageUrl: photo.imageUrl,
+    imagePosition: hotspotPosition(photo.hotspot),
+    description: photo.caption?.trim() || '',
+    permalink: null,
+    isVideo: false,
+  }));
+  return [...manual, ...applyInstagramGallerySettings(ordered, settings)];
 }

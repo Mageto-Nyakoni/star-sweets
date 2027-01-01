@@ -3,43 +3,28 @@ import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SectionAnimations from '../components/SectionAnimations.astro';
-import { fetchInstagramPosts, isInstagramConfigured } from '../lib/instagram.js';
-import { applyInstagramGallerySettings } from '../lib/galleryVisibility.js';
-import { fetchInstagramGallerySettings, isSanityConfigured } from '../lib/sanity.js';
+import { galleryCards } from '../lib/galleryVisibility.js';
+import { fetchGallery } from '../lib/sanity.js';
 
 const instagramUrl = 'https://www.instagram.com/star.sweets25/';
-const isPreview = import.meta.env.DEV && Astro.url.searchParams.get('preview') === '1';
-const showSamplePosts = isPreview || !isInstagramConfigured();
+const showSamplePosts = import.meta.env.DEV && Astro.url.searchParams.get('preview') === '1';
 const CardContent = showSamplePosts ? 'div' : 'a';
 let posts = [];
 let galleryUnavailable = false;
-let galleryDescription = showSamplePosts
-  ? 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
-  : 'Cakes and baked goods made for past celebrations.';
+let galleryDescription = 'Cakes and baked goods made for past celebrations.';
 
 if (showSamplePosts) {
   const { instagramPreviewPosts } = await import('../data/instagramPreview.js');
   posts = instagramPreviewPosts;
   Astro.response.headers.set('Cache-Control', 'no-store');
   Astro.response.headers.set('X-Robots-Tag', 'noindex');
-  if (!isPreview && isSanityConfigured()) {
-    try {
-      const gallerySettings = await fetchInstagramGallerySettings();
-      galleryDescription = gallerySettings?.intro?.trim() || galleryDescription;
-    } catch (error) {
-      console.error('Could not load the gallery description from Sanity:', error);
-    }
-  }
 } else {
   try {
-    const [instagramPosts, gallerySettings] = await Promise.all([
-      fetchInstagramPosts(),
-      fetchInstagramGallerySettings(),
-    ]);
-    posts = applyInstagramGallerySettings(instagramPosts, gallerySettings);
-    galleryDescription = gallerySettings?.intro?.trim() || galleryDescription;
-  } catch (error) {
-    console.error('Could not load Instagram gallery:', error);
+    const gallery = await fetchGallery();
+    posts = galleryCards(gallery);
+    galleryDescription = gallery.settings?.intro?.trim() || galleryDescription;
+  } catch {
+    console.error('Could not load gallery from Sanity.');
     galleryUnavailable = true;
   }
 }
@@ -47,7 +32,7 @@ if (showSamplePosts) {
 
 <Layout
   title="Gallery | Star Sweets"
-  description="Browse past cakes and baked goods from Star Sweets, with photos from Instagram."
+  description="Browse past cakes and baked goods from Star Sweets."
 >
   <Navbar />
 
@@ -63,14 +48,16 @@ if (showSamplePosts) {
       <p class="gallery-intro">{galleryDescription}</p>
 
       {showSamplePosts && (
-        <p class="gallery-preview-notice">Placeholder preview. Images will come from Instagram after the account is connected.</p>
+        <p class="gallery-preview-notice">Local layout preview. Published photos come from Sanity.</p>
       )}
 
       {posts.length > 0 ? (
         <div class="gallery-grid">
           {posts.map((post, index) => (
             <article class:list={['gallery-card', { 'gallery-card-sample': showSamplePosts }]} data-section-reveal data-reveal-delay={(index % 3) * 90}>
-              <CardContent class="gallery-card-inner" href={showSamplePosts ? undefined : post.permalink} target={showSamplePosts ? undefined : '_blank'} rel={showSamplePosts ? undefined : 'noopener noreferrer'} aria-label={showSamplePosts ? undefined : post.description ? `View ${post.description} on Instagram` : 'View post on Instagram'}>
+              <CardContent class="gallery-card-inner" href={showSamplePosts ? undefined : (post.permalink || post.imageUrl)} target={showSamplePosts ? undefined : '_blank'} rel={showSamplePosts ? undefined : 'noopener noreferrer'} aria-label={showSamplePosts ? undefined : post.permalink
+                ? `View ${post.description || 'post'} on Instagram`
+                : `View full photo of ${post.description || 'baked goods'}` }>
                 <div class="gallery-card-image">
                   {showSamplePosts ? (
                     <span class="gallery-image-placeholder" role="img" aria-label="Image placeholder">
@@ -81,13 +68,13 @@ if (showSamplePosts) {
                       </svg>
                     </span>
                   ) : (
-                    <img src={post.imageUrl} alt={post.description || ''} loading={index < 3 ? 'eager' : 'lazy'} decoding="async" style={{ objectPosition: post.imagePosition }} />
+                    <img src={`${post.imageUrl}?w=900&fit=max&auto=format`} alt={post.description || ''} loading={index < 3 ? 'eager' : 'lazy'} decoding="async" style={{ objectPosition: post.imagePosition }} />
                   )}
                   {post.isVideo && <span class="gallery-video-label">Video</span>}
                 </div>
                 <div class:list={['gallery-card-copy', { 'gallery-card-copy-compact': !showSamplePosts && !post.description }]}>
                   {(showSamplePosts || post.description) && <h3>{showSamplePosts ? post.title : post.description}</h3>}
-                  <span>{showSamplePosts ? 'Lorem ipsum' : 'View on Instagram'} {!showSamplePosts && <span aria-hidden="true">↗</span>}</span>
+                  <span>{showSamplePosts ? 'Lorem ipsum' : post.permalink ? 'View on Instagram' : 'View full photo'} {!showSamplePosts && <span aria-hidden="true">↗</span>}</span>
                 </div>
               </CardContent>
             </article>

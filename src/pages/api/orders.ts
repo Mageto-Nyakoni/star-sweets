@@ -256,7 +256,7 @@ async function getOrderSelections(
       { id: sizeId }
     ) : Promise.resolve(null),
     client.fetch<InspirationOption[]>(
-      `*[_type == "inspirationGallery" && _id in $ids && isActive != false]{_id, caption, "inspirationFor": coalesce(inspirationFor, "cake")}`,
+      `*[_type == "inspirationGallery" && _id in $ids && isActive != false && count(coalesce(tags, [])[lower(@) == "gallery-only"]) == 0]{_id, caption, "inspirationFor": coalesce(inspirationFor, "cake")}`,
       { ids: [...new Set([...inspirationIds, ...cupcakeInspirationIds])] }
     ),
   ]);

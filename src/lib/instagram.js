@@ -1,14 +1,6 @@
-import { websiteTokenStore } from './instagramToken.js';
-
 const INSTAGRAM_API_URL = 'https://graph.instagram.com/v25.0/me/media';
 const CACHE_DURATION_MS = 15 * 60 * 1000;
 const MAX_POSTS = 24;
-
-const accessToken = import.meta.env?.INSTAGRAM_ACCESS_TOKEN?.trim();
-
-export function isInstagramConfigured() {
-  return Boolean(accessToken);
-}
 
 function safeHttpsUrl(value) {
   if (typeof value !== 'string') return null;
@@ -95,16 +87,3 @@ export function createInstagramClient({ accessToken, readToken, request = fetch,
     }
   };
 }
-
-export const fetchInstagramPosts = createInstagramClient({
-  accessToken,
-  async readToken() {
-    if (!import.meta.env.SANITY_WRITE_TOKEN) return accessToken;
-    try {
-      return await websiteTokenStore(accessToken).read();
-    } catch {
-      console.error('Could not read the renewed Instagram token. Trying the original token.');
-      return accessToken;
-    }
-  },
-});

@@ -83,11 +83,19 @@ export async function fetchHomePage() {
   );
 }
 
-export async function fetchInstagramGallerySettings() {
+export async function fetchGallery() {
   return getClient().fetch(
-    `*[_type == "instagramGallerySettings" && _id == "instagramGallerySettings"][0] {
-      intro,
-      posts[] { postUrl, description, isHidden, focalPointX, focalPointY }
+    `{
+      "settings": *[_id == "instagramGallerySettings"][0] {
+        intro, posts[] { postUrl, description, isHidden, focalPointX, focalPointY }
+      },
+      "photos": *[_id == "instagramGalleryArchive"][0].photos[] {
+        permalink, isVideo, "imageUrl": image.asset->url
+      },
+      "uploads": *[_type == "inspirationGallery" && isActive != false &&
+        count(coalesce(tags, [])[lower(@) == "gallery-only"]) > 0] | order(sortOrder asc, _createdAt desc) {
+        caption, "imageUrl": image.asset->url, "hotspot": image.hotspot
+      }
     }`
   );
 }
@@ -119,7 +127,7 @@ export async function fetchCakeOrderOptions() {
         description,
         priceModifier
       },
-      "gallery": *[_type == "inspirationGallery" && isActive != false && coalesce(inspirationFor, "cake") == "cake"] | order(sortOrder asc, _createdAt desc) {
+      "gallery": *[_type == "inspirationGallery" && isActive != false && count(coalesce(tags, [])[lower(@) == "gallery-only"]) == 0 && coalesce(inspirationFor, "cake") == "cake"] | order(sortOrder asc, _createdAt desc) {
         _id,
         caption,
         cakeSize,
@@ -129,7 +137,7 @@ export async function fetchCakeOrderOptions() {
         "imageUrl": image.asset->url,
         "hotspot": image.hotspot
       },
-      "cupcakeGallery": *[_type == "inspirationGallery" && isActive != false && inspirationFor == "cupcake"] | order(sortOrder asc, _createdAt desc) {
+      "cupcakeGallery": *[_type == "inspirationGallery" && isActive != false && count(coalesce(tags, [])[lower(@) == "gallery-only"]) == 0 && inspirationFor == "cupcake"] | order(sortOrder asc, _createdAt desc) {
         _id,
         caption,
         tags,
